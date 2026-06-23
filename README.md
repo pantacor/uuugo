@@ -109,8 +109,21 @@ This needs `CAP_SYS_ADMIN` and the modules, so it is left as a manual harness.
 go build ./cmd/uuugo      # produces ./uuugo
 ```
 
-Requires Go 1.22+. Linux only for the real USB path (the protocol, script and
-test code is platform-independent and builds everywhere).
+Requires Go 1.22+.
+
+### Platforms
+
+- **Linux** — fully native, cgo-free, zero external dependencies (usbfs).
+- **macOS** *(experimental, on the `feature/macos-iokit` branch)* — a darwin
+  backend that calls **IOKit at runtime via `dlopen`/`dlsym`** (using
+  `ebitengine/purego`), so the build stays cgo-free and needs no Xcode SDK. It
+  cross-compiles for `darwin/arm64` and `darwin/amd64`; the transfer path's
+  IOKit COM constants still need on-device validation. See
+  [`notes/macos.md`](notes/macos.md). The `purego` dependency is darwin-only and
+  is never linked into the Linux binary.
+
+The protocol, script and test code is platform-independent and builds/tests
+everywhere (the dummy-server tests need no USB at all).
 
 ## Status / not yet ported
 
