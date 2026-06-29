@@ -114,16 +114,19 @@ Requires Go 1.22+.
 ### Platforms
 
 - **Linux** — fully native, cgo-free, zero external dependencies (usbfs).
-- **macOS** *(experimental, on the `feature/macos-iokit` branch)* — a darwin
-  backend that calls **IOKit at runtime via `dlopen`/`dlsym`** (using
-  `ebitengine/purego`), so the build stays cgo-free and needs no Xcode SDK. It
-  cross-compiles for `darwin/arm64` and `darwin/amd64`. All IOKit COM constants
-  (CFUUIDs, vtable indices, the `IOUSBDevRequest` layout) are verified against
-  the SDK by a compile-time `offsetof` probe ([`tools/iokit_probe`](tools/iokit_probe));
-  enumeration (`uuugo -lsusb -a`) and the COM `QueryInterface` path are validated
-  on real devices. Device claim + transfers still need on-board validation. See
-  [`notes/macos.md`](notes/macos.md). The `purego` dependency is darwin-only and
-  is never linked into the Linux binary.
+- **macOS** *(on the `feature/macos-iokit` branch)* — a darwin backend that calls
+  **IOKit at runtime via `dlopen`/`dlsym`** (using `ebitengine/purego`), so the
+  build stays cgo-free and needs no Xcode SDK. It cross-compiles for `darwin/arm64`
+  and `darwin/amd64`. All IOKit COM constants (CFUUIDs, vtable indices, the
+  `IOUSBDevRequest` layout) are verified against the SDK by a compile-time
+  `offsetof` probe ([`tools/iokit_probe`](tools/iokit_probe)). It captures the
+  device from the kernel HID driver (`USBDeviceReEnumerate`, needs root) and runs
+  transfers through the async pipe methods on a CFRunLoop — the
+  [`notes/macos.md`](notes/macos.md) explains why. **Validated end-to-end on a
+  real i.MX6ULL:** the full `SDP → SDPV → FB → FBK` chain runs (serial-download
+  boot, fastboot, and the manufacturing `ucmd`/`download`/`ucp` flow), matching
+  NXP `uuu`. The `purego` dependency is darwin-only and never linked into the
+  Linux binary.
 
 The protocol, script and test code is platform-independent and builds/tests
 everywhere (the dummy-server tests need no USB at all).
