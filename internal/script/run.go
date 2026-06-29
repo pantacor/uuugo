@@ -58,7 +58,12 @@ func (e *Engine) Run(opts RunOptions) error {
 			if opts.SerialFilter != "" && di.Serial != opts.SerialFilter {
 				continue
 			}
-			key := fmt.Sprintf("%d.%d.%s", di.Bus, di.Addr, di.Path)
+			// Key by device identity, not just bus/addr/path: after a stage
+			// transition (SDP->SPL->U-Boot->mfg) the board re-enumerates at the same
+			// port and often the same address but as a different device (new
+			// VID/PID/protocol). Without the VID/PID/bcd in the key the new stage's
+			// device collides with the previous one and gets skipped.
+			key := fmt.Sprintf("%d.%d.%s.%04x:%04x.%04x", di.Bus, di.Addr, di.Path, di.VID, di.PID, di.BCDDevice)
 			if seen[key] {
 				continue
 			}
