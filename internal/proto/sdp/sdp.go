@@ -317,13 +317,15 @@ func (s *SDP) SkipDcd() error {
 
 // Jump issues JUMP_ADDR. For SPL ROMs it jumps to 0; otherwise it resolves the
 // IVT, optionally clears the DCD (or issues SKIP_DCD), and jumps to SelfAddr.
-// The post-jump ACK is best-effort (the device resets). Mirrors SDPJumpCmd::run.
+// The post-jump ACK is best-effort (the device resets/re-enumerates) — its result
+// is discarded, but the read also lets the device commit the jump before the
+// caller closes it (closing the instant after JUMP aborts the boot).
 func (s *SDP) Jump(img []byte, ivtIndex int, clearDcd bool) error {
 	if s.rom != nil && s.rom.Flags&RomSPLJump != 0 {
 		if err := s.sendCmd(command{cmd: cmdJumpAddr, addr: 0}); err != nil {
 			return err
 		}
-		_ = s.checkAck(ackOK) // omit last return value
+		_ = s.checkAck(ackOK)
 		return nil
 	}
 	h, off, err := findIVT(img, ivtIndex)
@@ -351,7 +353,7 @@ func (s *SDP) Jump(img []byte, ivtIndex int, clearDcd bool) error {
 	if err := s.sendCmd(command{cmd: cmdJumpAddr, addr: h.SelfAddr}); err != nil {
 		return err
 	}
-	_ = s.checkAck(ackOK) // best-effort; device resets
+	_ = s.checkAck(ackOK)
 	return nil
 }
 

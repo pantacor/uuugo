@@ -32,6 +32,7 @@ type options struct {
 	verbose     bool
 	dry         bool
 	lsusb       bool
+	lsusbAll    bool
 	listBuiltin bool
 	pathFilter  string
 	serial      string
@@ -51,7 +52,7 @@ func run(argv []string) int {
 		return 0
 	}
 	if opt.lsusb {
-		return lsusb()
+		return lsusb(opt.lsusbAll)
 	}
 	if len(argv) == 0 {
 		usage()
@@ -140,6 +141,8 @@ func parseArgs(argv []string) (options, error) {
 			opt.dry = true
 		case "-lsusb":
 			opt.lsusb = true
+		case "-a", "--all":
+			opt.lsusbAll = true
 		case "-ls", "--list":
 			opt.listBuiltin = true
 		case "-V", "--version":
@@ -198,7 +201,7 @@ func registerProgress(verbose bool) {
 	})
 }
 
-func lsusb() int {
+func lsusb(all bool) int {
 	devs, err := usb.Enumerate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "uuugo:", err)
@@ -215,6 +218,12 @@ func lsusb() int {
 	}
 	if !found {
 		fmt.Println("  (none)")
+	}
+	if all {
+		fmt.Printf("\nAll connected USB devices (%d):\n", len(devs))
+		for _, d := range devs {
+			fmt.Printf("  %s (path %s)\n", d.String(), d.Path)
+		}
 	}
 	return 0
 }
@@ -255,6 +264,7 @@ Options:
   -s SERIAL            only use the USB device with this serial number
   -t SECONDS           wait timeout for a matching device (0 = forever)
   -lsusb               list connected devices known to uuugo
+  -a, --all            with -lsusb, also list every enumerated USB device
   -ls, --list          list built-in scripts
   -dry                 parse only; print the command list and exit
   -V, --version        print version

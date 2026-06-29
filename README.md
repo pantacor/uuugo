@@ -117,8 +117,11 @@ Requires Go 1.22+.
 - **macOS** *(experimental, on the `feature/macos-iokit` branch)* — a darwin
   backend that calls **IOKit at runtime via `dlopen`/`dlsym`** (using
   `ebitengine/purego`), so the build stays cgo-free and needs no Xcode SDK. It
-  cross-compiles for `darwin/arm64` and `darwin/amd64`; the transfer path's
-  IOKit COM constants still need on-device validation. See
+  cross-compiles for `darwin/arm64` and `darwin/amd64`. All IOKit COM constants
+  (CFUUIDs, vtable indices, the `IOUSBDevRequest` layout) are verified against
+  the SDK by a compile-time `offsetof` probe ([`tools/iokit_probe`](tools/iokit_probe));
+  enumeration (`uuugo -lsusb -a`) and the COM `QueryInterface` path are validated
+  on real devices. Device claim + transfers still need on-board validation. See
   [`notes/macos.md`](notes/macos.md). The `purego` dependency is darwin-only and
   is never linked into the Linux binary.
 
