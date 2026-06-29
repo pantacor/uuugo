@@ -2,6 +2,7 @@ package script
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/pantacor/uuugo/internal/config"
@@ -159,6 +160,10 @@ func (e *Engine) cmdFB(dev usb.Device, item *config.Item, c Command) error {
 
 	case "FLASH":
 		return e.cmdFBFlash(fb, c)
+	case "DOWNLOAD":
+		return e.cmdFBDownload(fb, c)
+	case "UCP":
+		return e.cmdFBCopy(fb, c)
 
 	case "UCMD":
 		return fb.Command("UCmd", ':', c.Rest)
@@ -182,6 +187,44 @@ func (e *Engine) cmdFB(dev usb.Device, item *config.Item, c Command) error {
 		return fb.Command("flashing", ':', c.Rest)
 	}
 	return fmt.Errorf("%s unsupported subcommand %q", c.Proto, c.Sub)
+}
+
+// cmdFBDownload handles "FB: download -f <file>" — load <file> into the device's
+// download buffer (e.g. an mfg kernel+ramdisk for a subsequent bootm).
+func (e *Engine) cmdFBDownload(fb *fastboot.FastBoot, c Command) error {
+	fa := parseFlags(c.Rest, map[string]bool{"-f": true, "-format": true})
+	file := fa.str("-f")
+	if file == "" {
+		return fmt.Errorf("%s download requires -f <file>", c.Proto)
+	}
+	data, err := e.Files.Get(file)
+	if err != nil {
+		return err
+	}
+	return fb.Download(data)
+}
+
+// cmdFBCopy handles "FBK: ucp <source> <dest>" where exactly one side is a remote
+// path prefixed t: (uuu's FBCopy). Only the download direction (local source ->
+// remote t:dest), which the mfg flash flow uses, is implemented.
+func (e *Engine) cmdFBCopy(fb *fastboot.FastBoot, c Command) error {
+	args := strings.Fields(c.Rest)
+	if len(args) < 2 {
+		return fmt.Errorf("%s ucp needs <source> <dest>", c.Proto)
+	}
+	src, dst := args[0], args[1]
+	switch {
+	case strings.HasPrefix(strings.ToLower(dst), "t:"): // local -> remote
+		data, err := e.Files.Get(src)
+		if err != nil {
+			return err
+		}
+		return fb.Copy(data, src, dst[2:])
+	case strings.HasPrefix(strings.ToLower(src), "t:"): // remote -> local
+		return fmt.Errorf("%s ucp upload (t: source) not supported", c.Proto)
+	default:
+		return fmt.Errorf("%s ucp needs one remote path (t:<file>)", c.Proto)
+	}
 }
 
 // cmdFBFlash handles "FB: flash [flags] <partition> <file>".

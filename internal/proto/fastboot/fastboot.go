@@ -6,6 +6,7 @@ package fastboot
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -157,6 +158,48 @@ func (fb *FastBoot) GetVar(name string) (string, error) {
 func (fb *FastBoot) Command(cmd string, separator byte, arg string) error {
 	fb.Info = ""
 	return fb.Transport(cmd+string(separator)+arg, nil, nil)
+}
+
+// ucpChunk is the per-command payload size for the FBK ucp protocol
+// (FBCopy::m_Maxsize_pre_cmd in libuuu).
+const ucpChunk = 0x4000
+
+// Download sends a file into the device's download buffer (fastboot "download:"),
+// without flashing it. Mirrors FBDownload::run; used by "FB: download -f <file>".
+func (fb *FastBoot) Download(data []byte) error {
+	fb.Info = ""
+	return fb.Transport(fmt.Sprintf("download:%08x", len(data)), data, nil)
+}
+
+// Copy uploads localData to remote path target on the running mfg system, the
+// download half of uuu's "FBK: ucp <local> t:<target>" (FBCopy::run): WOpen the
+// target then stream it in donwload:-sized chunks. The misspelled "donwload"
+// command matches the FBK protocol verbatim. srcName is used to complete the path
+// if WOpen reports the target is a directory.
+func (fb *FastBoot) Copy(localData []byte, srcName, target string) error {
+	fb.Info = ""
+	if err := fb.Transport("WOpen:"+target, nil, nil); err != nil {
+		return err
+	}
+	if fb.Info == "DIR" {
+		target = strings.TrimRight(target, "/") + "/" + filepath.Base(srcName)
+		fb.Info = ""
+		if err := fb.Transport("WOpen:"+target, nil, nil); err != nil {
+			return err
+		}
+	}
+	for i := 0; i < len(localData); i += ucpChunk {
+		end := i + ucpChunk
+		if end > len(localData) {
+			end = len(localData)
+		}
+		fb.Info = ""
+		if err := fb.Transport(fmt.Sprintf("donwload:%08X", end-i), localData[i:end], nil); err != nil {
+			fb.Transport("Close", nil, nil)
+			return fmt.Errorf("ucp %s: %w", srcName, err)
+		}
+	}
+	return nil
 }
 
 // flashChunk does download:%08x + flash:<partition> for one sub-image.
